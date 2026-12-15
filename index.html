@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Kolážovka</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#111;color:#eee;font-family:system-ui,sans-serif}
+#app{height:100dvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;gap:6px;padding:6px 8px;background:#1b1b1b}
+header b{font-size:16px;margin-right:auto}
+button[hidden]{display:none!important}
+header button,nav button{padding:8px 12px;margin-left:4px;border:0;border-radius:8px;background:#2c2c2c;color:#ddd;font-size:14px}
+nav button.on{background:#e8b400;color:#000;font-weight:700}
+#inst{background:#2a7;color:#fff;font-weight:700}
+main{flex:1;min-height:0;position:relative}
+section{position:absolute;inset:0;display:none;flex-direction:column}
+section.on{display:flex}
+button,select,input{font:inherit;color:inherit}
+.bar{display:flex;gap:6px;align-items:center;justify-content:center;padding:8px;background:#1b1b1b;flex-wrap:wrap}
+.bar button,select{padding:10px 12px;border:0;border-radius:8px;background:#2c2c2c;font-size:14px;min-width:44px}
+.bar button.p{background:#e8b400;color:#000;font-weight:700}
+.bar button.on{background:#c33}
+#vw{flex:1;min-height:0;position:relative;background:#000}
+video{width:100%;height:100%;object-fit:cover;display:block}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:15px;line-height:1.4;background:#000c}
+#strip{position:absolute;left:6px;right:6px;bottom:6px;display:flex;gap:4px;pointer-events:none}
+#strip img{height:52px;border-radius:5px;border:2px solid #fff8}
+#badge{position:absolute;top:8px;right:8px;background:#000a;border-radius:14px;padding:4px 10px;font-size:14px}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .15s}
+#shot{width:72px;height:72px;border-radius:50%;border:5px solid #fff;background:#e33;padding:0}
+#shot:active{transform:scale(.92);background:#a22}
+#grid{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;align-content:start}
+.t{position:relative;aspect-ratio:3/4;background:#222;border-radius:6px;overflow:hidden;outline:3px solid transparent}
+.t img{width:100%;height:100%;object-fit:cover;display:block}
+.t.on{outline-color:#e8b400}
+.t i{position:absolute;top:4px;right:4px;min-width:24px;height:24px;border-radius:12px;background:#e8b400;color:#000;font-style:normal;font-weight:700;text-align:center;line-height:24px;display:none}
+.t.on i{display:block}
+#empty{margin:auto;color:#888;text-align:center;padding:20px}
+#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#080808}
+#cv{touch-action:none;background:#fff}
+.row{display:flex;gap:6px;align-items:center;width:100%;flex-wrap:wrap;justify-content:center}
+.row button{padding:10px 8px}
+#txt{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid #555;background:#222;color:#f55;font-size:16px}
+#txt:disabled{opacity:.45}
+#tsz{flex:1;min-width:0}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000d;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:92%;text-align:center;z-index:9}
+</style>
+</head>
+<body>
+<div id="app">
+<header><b>Kolážovka</b><button id="inst" hidden>⬇ Instalovat</button><nav>
+<button data-m="cam">Foto</button><button data-m="sel">Výběr <span id="cnt"></span></button><button data-m="ed">Editor</button>
+</nav></header>
+<main>
+<section id="cam">
+ <div id="vw"><video id="v" playsinline muted autoplay></video><div id="flash"></div><div id="badge">0</div><div id="strip"></div><div id="msg"></div></div>
+ <div class="bar"><button id="flip" title="Přepnout kameru">🔄</button><button id="shot" aria-label="Vyfotit"></button><button id="pick" title="Systémová kamera / galerie">📁</button></div>
+ <input id="file" type="file" accept="image/*" multiple hidden>
+ <input id="cam2" type="file" accept="image/*" capture="environment" hidden>
+</section>
+<section id="sel">
+ <div id="grid"></div>
+ <div class="bar">
+  <span style="font-size:13px">Poslední:</span>
+  <button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="5">5</button><button data-n="6">6</button>
+  <button id="clr">Zrušit</button><button id="del">🗑</button><button id="toEd" class="p">Editor ▶</button>
+ </div>
+</section>
+<section id="ed">
+ <div id="stage"><canvas id="cv"></canvas></div>
+ <div class="bar">
+  <div class="row"><button id="rot" title="Otočit">↻</button><button id="zo">−</button><button id="zi">+</button><button id="sw" title="Prohodit pole">⇄</button><button id="rst">Reset</button><button id="odel" title="Smazat šipku/text">🗑</button></div>
+  <div class="row"><select id="ar" title="Poměr stran"></select><button id="am">➚ Šipka</button><button id="tm">Aa Text</button></div>
+  <div class="row"><input id="txt" placeholder="Text (nejdřív Aa a klepnutí do koláže)" maxlength="80" disabled><input id="tsz" type="range" min="2" max="80" step="0.5" value="6" disabled></div>
+  <div class="row"><button id="save" class="p" style="flex:1">💾 Uložit JPG (2400 px)</button></div>
+ </div>
+</section>
+</main>
+</div>
+<div id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+let shots=[],sel=[],order=[],cells={},active=0,swap=false,mode='cam',face='environment',stream=null,lastName='';
+let objs=[],osel=-1,cmode='',key='',AR=4/3,arS='3:4';
+const ARS=['3:4','4:3','1:1','2:3','3:2','4:5','9:16','16:9'];
+try{shots=JSON.parse(localStorage.getItem('kol_shots')||'[]');arS=localStorage.getItem('kol_ar')||arS;const o=JSON.parse(localStorage.getItem('kol_objs')||'null');if(o){objs=o.objs||[];key=o.key||''}}catch(e){}
+function setAR(s){arS=s;const [w,h]=s.split(':');AR=h/w;try{localStorage.setItem('kol_ar',s)}catch(e){}}
+setAR(arS);
+const imgs={};
+function img(s){if(!imgs[s.id]){const i=new Image();i.onload=()=>draw();i.src=s.src;imgs[s.id]=i}return imgs[s.id]}
+function save(){let a=shots.slice();while(a.length){try{localStorage.setItem('kol_shots',JSON.stringify(a));return}catch(e){a.shift()}}try{localStorage.removeItem('kol_shots')}catch(e){}}
+function svO(){try{localStorage.setItem('kol_objs',JSON.stringify({key,objs}))}catch(e){}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>t.style.opacity=0,2600)}
+
+/* ---------- série ---------- */
+function add(canvas){
+ const id=Date.now()+'_'+Math.random().toString(36).slice(2,6);
+ let c=canvas,k=Math.min(1,2400/Math.max(canvas.width,canvas.height));
+ if(k<1){c=document.createElement('canvas');c.width=Math.round(canvas.width*k);c.height=Math.round(canvas.height*k);c.getContext('2d').drawImage(canvas,0,0,c.width,c.height)}
+ const t=document.createElement('canvas'),tk=240/Math.max(c.width,c.height);
+ t.width=Math.round(c.width*tk);t.height=Math.round(c.height*tk);t.getContext('2d').drawImage(c,0,0,t.width,t.height);
+ shots.push({id,src:c.toDataURL('image/jpeg',.88),th:t.toDataURL('image/jpeg',.7)});
+ save();ui();
+}
+function ui(){
+ $('#badge').textContent=shots.length;
+ $('#cnt').textContent=sel.length?'('+sel.length+')':'';
+ $('#strip').innerHTML=shots.slice(-5).map(s=>`<img src="${s.th}">`).join('');
+ $('#grid').innerHTML=shots.length?shots.map(s=>`<div class="t${sel.includes(s.id)?' on':''}" data-id="${s.id}"><img src="${s.th}"><i>${sel.indexOf(s.id)+1}</i></div>`).join(''):'<div id="empty">Série je prázdná.<br>Vyfoťte snímky na záložce Foto.</div>';
+}
+
+/* ---------- kamera ---------- */
+const v=$('#v');
+async function startCam(){
+ stopCam();const m=$('#msg');
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('getUserMedia není k dispozici (je nutné https nebo localhost).');
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:face},width:{ideal:3840},height:{ideal:2160}}});
+  v.srcObject=stream;await v.play().catch(()=>{});m.style.display='none';
+ }catch(e){
+  m.style.display='flex';
+  m.innerHTML='<div>Živý náhled není dostupný – Chrome povoluje kameru jen na https nebo localhost a po povolení oprávnění.<br><br><b>Červená spoušť teď otevírá systémovou kameru</b>; po vyfocení se snímek přidá do série.<br><br><small>'+(e&&e.message||e)+'</small></div>';
+ }
+}
+function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}v.srcObject=null}
+$('#shot').onclick=()=>{
+ if(!v.videoWidth){$('#cam2').click();return}
+ const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ add(c);const f=$('#flash');f.style.opacity=.7;setTimeout(()=>f.style.opacity=0,90);
+};
+$('#flip').onclick=()=>{face=face=='environment'?'user':'environment';$('#cam2').setAttribute('capture',face);startCam()};
+$('#pick').onclick=()=>$('#file').click();
+$('#file').onchange=$('#cam2').onchange=async e=>{
+ for(const f of e.target.files){
+  try{const bm=await createImageBitmap(f);const c=document.createElement('canvas');c.width=bm.width;c.height=bm.height;c.getContext('2d').drawImage(bm,0,0);add(c)}catch(er){toast('Soubor nelze načíst')}
+ }
+ e.target.value='';
+};
+
+/* ---------- výběr ---------- */
+$('#grid').onclick=e=>{
+ const t=e.target.closest('.t');if(!t)return;const id=t.dataset.id,i=sel.indexOf(id);
+ if(i>=0)sel.splice(i,1);else if(sel.length>=6){toast('Maximum je 6 fotek');return}else sel.push(id);
+ ui();
+};
+$$('[data-n]').forEach(b=>b.onclick=()=>{sel=shots.slice(-(+b.dataset.n)).map(s=>s.id);ui()});
+$('#clr').onclick=()=>{sel=[];ui()};
+$('#del').onclick=()=>{
+ if(!sel.length){toast('Nejdřív označte fotky ke smazání');return}
+ if(!confirm('Smazat '+sel.length+' označených fotek ze série?'))return;
+ shots=shots.filter(s=>!sel.includes(s.id));sel=[];save();ui();
+};
+$('#toEd').onclick=()=>go('ed');
+
+/* ---------- editor ---------- */
+const cv=$('#cv');
+$('#ar').innerHTML=ARS.map(a=>`<option${a==arS?' selected':''}>${a}</option>`).join('');
+$('#ar').onchange=e=>{setAR(e.target.value);draw()};
+function L(n){
+ const h=.5,t=1/3;
+ const R=({2:[[0,0,1,h],[0,h,1,h]],
+ 3:[[0,0,1,h],[0,h,h,h],[h,h,h,h]],
+ 4:[[0,0,h,h],[h,0,h,h],[0,h,h,h],[h,h,h,h]],
+ 5:[[0,0,h,h],[h,0,h,h],[0,h,t,h],[t,h,t,h],[2*t,h,t,h]],
+ 6:[[0,0,h,t],[h,0,h,t],[0,t,h,t],[h,t,h,t],[0,2*t,h,t],[h,2*t,h,t]]})[n]||[];
+ return AR<1?R.map(r=>[r[1],r[0],r[3],r[2]]):R;
+}
+function openEd(){
+ const k=sel.join();if(k!==key){objs=[];key=k;svO()}
+ order=sel.slice();order.forEach(id=>{if(!cells[id])cells[id]={z:1,x:0,y:0,r:0}});
+ active=0;swap=false;osel=-1;cmode='';syncUI();
+}
+function syncUI(){
+ const O=osel>=0?objs[osel]:null,t=$('#txt');
+ t.disabled=!(O&&O.k=='t');t.value=O&&O.k=='t'?O.t:'';$('#tsz').disabled=!O;if(O)$('#tsz').value=O.s*100;upBtn();
+}
+function upBtn(){$('#sw').classList.toggle('on',swap);$('#am').classList.toggle('on',cmode=='a');$('#tm').classList.toggle('on',cmode=='t')}
+function fit(){
+ const st=$('#stage');let w=st.clientWidth,h=w*AR;if(h>st.clientHeight){h=st.clientHeight;w=h/AR}
+ const d=window.devicePixelRatio||1,W=Math.round(w*d),H=Math.round(h*d);
+ if(cv.width!=W||cv.height!=H){cv.width=W;cv.height=H}cv.style.width=w+'px';cv.style.height=h+'px';
+}
+function drawObj(ctx,O,W,H,sl){
+ ctx.save();ctx.translate(O.x*W,O.y*H);ctx.rotate(O.a);ctx.lineJoin='round';
+ const lw=Math.max(2,W*.005);
+ if(O.k=='a'){
+  const L=O.s*W;
+  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-.32*L,-.18*L);ctx.lineTo(-.32*L,-.06*L);ctx.lineTo(-L,-.06*L);ctx.lineTo(-L,.06*L);ctx.lineTo(-.32*L,.06*L);ctx.lineTo(-.32*L,.18*L);ctx.closePath();
+  ctx.fillStyle='#e01010';ctx.fill();ctx.lineWidth=Math.max(1,L*.04);ctx.strokeStyle='#fff';ctx.stroke();
+  if(sl){ctx.setLineDash([lw*2,lw*2]);ctx.strokeStyle='#fc0';ctx.lineWidth=lw;ctx.beginPath();ctx.arc(0,0,L*.14,0,7);ctx.stroke()}
+ }else{
+  const f=O.s*W;ctx.font='bold '+f+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  if(O.t){ctx.lineWidth=f*.3;ctx.strokeStyle='#fff';ctx.strokeText(O.t,0,0);ctx.fillStyle='#e01010';ctx.fillText(O.t,0,0)}
+  if(sl){const w=O.t?ctx.measureText(O.t).width:f;ctx.setLineDash([lw*2,lw*2]);ctx.strokeStyle='#fc0';ctx.lineWidth=lw;ctx.strokeRect(-w/2-f*.2,-f*.7,w+f*.4,f*1.4)}
+ }
+ ctx.restore();
+}
+function hitObj(px,py){
+ const b=cv.getBoundingClientRect(),cx=cv.getContext('2d');
+ for(let i=objs.length-1;i>=0;i--){
+  const O=objs[i],dx=px-b.left-O.x*b.width,dy=py-b.top-O.y*b.height,c=Math.cos(O.a),s=Math.sin(O.a),lx=dx*c+dy*s,ly=-dx*s+dy*c,f=O.s*b.width;
+  if(O.k=='a'){if(lx>-f-14&&lx<14&&Math.abs(ly)<Math.max(f*.18,12)+8)return i}
+  else{cx.save();cx.font='bold '+f+'px sans-serif';const w=O.t?cx.measureText(O.t).width:f;cx.restore();if(Math.abs(lx)<w/2+14&&Math.abs(ly)<f*.7+10)return i}
+ }
+ return -1;
+}
+function render(ctx,W,H,ui){
+ ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+ const R=L(order.length),g=W*.004;
+ order.forEach((id,i)=>{
+  const r=R[i],x=r[0]*W,y=r[1]*H,w=r[2]*W,h=r[3]*H,c=cells[id],s=shots.find(q=>q.id==id);
+  if(!s)return;const im=img(s);
+  ctx.save();ctx.beginPath();ctx.rect(x+g/2,y+g/2,w-g,h-g);ctx.clip();
+  if(im.complete&&im.naturalWidth){
+   const o=c.r%180!=0,iw=o?im.naturalHeight:im.naturalWidth,ih=o?im.naturalWidth:im.naturalHeight;
+   const sc=Math.max(w/iw,h/ih)*c.z,mx=Math.max(0,(iw*sc-w)/2)/w,my=Math.max(0,(ih*sc-h)/2)/h;
+   c.x=Math.max(-mx,Math.min(mx,c.x));c.y=Math.max(-my,Math.min(my,c.y));
+   ctx.translate(x+w/2+c.x*w,y+h/2+c.y*h);ctx.rotate(c.r*Math.PI/180);ctx.scale(sc,sc);
+   ctx.drawImage(im,-im.naturalWidth/2,-im.naturalHeight/2);
+  }
+  ctx.restore();
+  if(ui&&i==active&&osel<0){ctx.strokeStyle=swap?'#3cf':'#fc0';ctx.lineWidth=W*.008;ctx.strokeRect(x+W*.004,y+W*.004,w-W*.008,h-W*.008)}
+ });
+ objs.forEach((O,i)=>drawObj(ctx,O,W,H,ui&&i==osel));
+}
+function draw(){if(mode!='ed')return;fit();render(cv.getContext('2d'),cv.width,cv.height,true)}
+addEventListener('resize',draw);
+
+const P=new Map();let tgt=-1,d0=1,z0=1,s0=.1,a0=0,ang0=0,moved=0,t0=0;
+function cellAt(px,py){const b=cv.getBoundingClientRect(),fx=(px-b.left)/b.width,fy=(py-b.top)/b.height;return L(order.length).findIndex(r=>fx>=r[0]&&fx<r[0]+r[2]&&fy>=r[1]&&fy<r[1]+r[3])}
+cv.addEventListener('pointerdown',e=>{
+ cv.setPointerCapture(e.pointerId);P.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(P.size==1){
+  moved=0;t0=Date.now();tgt=cellAt(e.clientX,e.clientY);const h=hitObj(e.clientX,e.clientY);
+  if(h!=osel||h<0){osel=h;syncUI()}
+  if(osel<0&&!cmode&&!swap&&tgt>=0)active=tgt;
+ }else if(P.size==2){
+  const [a,b]=[...P.values()];d0=Math.hypot(a.x-b.x,a.y-b.y)||1;ang0=Math.atan2(b.y-a.y,b.x-a.x);
+  if(osel>=0){s0=objs[osel].s;a0=objs[osel].a}else z0=cells[order[tgt>=0?tgt:active]].z;
+  moved=99;
+ }
+ draw();
+});
+cv.addEventListener('pointermove',e=>{
+ const p=P.get(e.pointerId);if(!p)return;const b=cv.getBoundingClientRect(),dx=e.clientX-p.x,dy=e.clientY-p.y;
+ p.x=e.clientX;p.y=e.clientY;
+ if(P.size==1){
+  moved+=Math.abs(dx)+Math.abs(dy);
+  if(osel>=0){const O=objs[osel];O.x+=dx/b.width;O.y+=dy/b.height}
+  else if(tgt>=0&&!cmode){const r=L(order.length)[tgt],c=cells[order[tgt]];c.x+=dx/(b.width*r[2]);c.y+=dy/(b.height*r[3])}
+ }else if(P.size==2){
+  const [a,q]=[...P.values()],k=Math.hypot(a.x-q.x,a.y-q.y)/d0;
+  if(osel>=0){const O=objs[osel];O.s=Math.max(.02,Math.min(.8,s0*k));O.a=a0+Math.atan2(q.y-a.y,q.x-a.x)-ang0;$('#tsz').value=O.s*100}
+  else cells[order[tgt>=0?tgt:active]].z=Math.max(1,Math.min(8,z0*k));
+ }
+ draw();
+});
+function up(e){
+ if(!P.has(e.pointerId))return;const b=cv.getBoundingClientRect();P.delete(e.pointerId);
+ if(P.size==0){
+  if(e.type=='pointerup'&&moved<8&&Date.now()-t0<400){
+   if(cmode&&osel<0){
+    const x=(e.clientX-b.left)/b.width,y=(e.clientY-b.top)/b.height;
+    const O=cmode=='a'?{k:'a',x,y,s:.18,a:Math.PI/4}:{k:'t',t:'',x,y,s:.06,a:0};
+    objs.push(O);osel=objs.length-1;cmode='';syncUI();if(O.k=='t')$('#txt').focus();
+   }else if(osel<0&&swap&&tgt>=0&&tgt!=active){[order[active],order[tgt]]=[order[tgt],order[active]];active=tgt;swap=false;upBtn()}
+   else if(osel<0&&tgt>=0)active=tgt;
+  }
+  svO();
+ }
+ draw();
+}
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+
+const cur=()=>cells[order[active]];
+$('#rot').onclick=()=>{const O=osel>=0?objs[osel]:null;if(O)O.a+=Math.PI/12;else{const c=cur();c.r=(c.r+90)%360;c.x=c.y=0}svO();draw()};
+$('#zi').onclick=()=>{const O=osel>=0?objs[osel]:null;if(O){O.s=Math.min(.8,O.s*1.15);$('#tsz').value=O.s*100}else{const c=cur();c.z=Math.min(8,c.z*1.15)}svO();draw()};
+$('#zo').onclick=()=>{const O=osel>=0?objs[osel]:null;if(O){O.s=Math.max(.02,O.s/1.15);$('#tsz').value=O.s*100}else{const c=cur();c.z=Math.max(1,c.z/1.15)}svO();draw()};
+$('#rst').onclick=()=>{osel=-1;syncUI();cells[order[active]]={z:1,x:0,y:0,r:0};draw()};
+$('#odel').onclick=()=>{if(osel<0){toast('Nejdřív klepněte na šipku nebo text');return}objs.splice(osel,1);osel=-1;syncUI();svO();draw()};
+$('#sw').onclick=()=>{swap=!swap;if(swap)toast('Klepněte na pole, se kterým se má prohodit');upBtn();draw()};
+$('#am').onclick=()=>{cmode=cmode=='a'?'':'a';if(cmode)toast('Klepněte do koláže, kam má šipka mířit');upBtn()};
+$('#tm').onclick=()=>{cmode=cmode=='t'?'':'t';if(cmode)toast('Klepněte do koláže, kam chcete text');upBtn()};
+$('#txt').oninput=e=>{if(osel>=0&&objs[osel].k=='t'){objs[osel].t=e.target.value;svO();draw()}};
+$('#tsz').oninput=e=>{if(osel>=0){objs[osel].s=+e.target.value/100;svO();draw()}};
+$('#save').onclick=()=>{
+ const W=2400,H=Math.round(2400*AR),c=document.createElement('canvas');c.width=W;c.height=H;render(c.getContext('2d'),W,H,false);
+ const d=new Date(),p=(n,l=2)=>String(n).padStart(l,'0');
+ let name=`kolaz_${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}_${p(d.getMilliseconds(),3)}`;
+ if(name==lastName)name+='_'+Math.random().toString(36).slice(2,5);lastName=name;name+='.jpg';
+ c.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Uloženo: '+name)},'image/jpeg',.92);
+};
+
+/* ---------- přepínání ---------- */
+function go(m){
+ if(m=='ed'&&sel.length<2){toast('Vyberte 2–6 fotek');m='sel'}
+ mode=m;$$('section').forEach(s=>s.classList.toggle('on',s.id==m));
+ $$('nav button').forEach(b=>b.classList.toggle('on',b.dataset.m==m));
+ if(m=='cam')startCam();else stopCam();
+ if(m=='ed'){openEd();requestAnimationFrame(draw)}
+ ui();
+}
+$$('nav button').forEach(b=>b.onclick=()=>go(b.dataset.m));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopCam();else if(mode=='cam')startCam()});
+
+/* ---------- instalace (PWA) ---------- */
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+let dp=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false});
+$('#inst').onclick=async()=>{if(!dp)return;dp.prompt();await dp.userChoice;dp=null;$('#inst').hidden=true};
+addEventListener('appinstalled',()=>{$('#inst').hidden=true});
+go('cam');
+</script>
+</body>
+</html>
