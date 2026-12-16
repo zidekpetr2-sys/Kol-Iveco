@@ -1,2 +1,0 @@
-# Kol-Iveco
-Koláže aplikace
